@@ -1,30 +1,50 @@
+#
+# Conditional build:
+%bcond_without	doc	# Sphinx documentation
+%bcond_with	tests	# unit tests (require test memcached running)
+
 %define 	module	pylibmc
 Summary:	Quick and small memcached cliend for Python
 Summary(pl.UTF-8):	Mały i szybki klient memcsche dla Pythona
 Name:		python-%{module}
-Version:	1.2.2
-Release:	0.1
+# keep 1.6.1 here for python2 support
+Version:	1.6.1
+Release:	1
 License:	BSD
 Group:		Development/Languages/Python
-Source0:	http://pypi.python.org/packages/source/p/%{module}/%{module}-%{version}.tar.gz
-# Source0-md5:	94ea743e50103fcb7792e11ca62291b0
-URL:		http://sendpatch.se/projects/pylibmc/
+#Source0Download: https://pypi.org/simple/pylibmc/
+Source0:	https://files.pythonhosted.org/packages/source/p/pylibmc/%{module}-%{version}.tar.gz
+# Source0-md5:	ac047c889e3a00cd200a819852a54a69
+URL:		https://pypi.org/project/pylibmc/
 BuildRequires:	libmemcached-devel
-BuildRequires:	python-devel
-BuildRequires:	python-distribute
+BuildRequires:	python-devel >= 1:2.6
+BuildRequires:	rpm-build >= 4.6
 BuildRequires:	rpm-pythonprov
-# if py_postclean is used
-BuildRequires:	rpmbuild(macros) >= 1.710
-#Requires:		python-libs
-Requires:		python-modules
+BuildRequires:	rpmbuild(macros) >= 1.714
+%if %{with doc}
+BuildRequires:	sphinx-pdg-2 >= 1.3
+%endif
+Requires:	python-modules >= 1:2.6
 BuildRoot:	%{tmpdir}/%{name}-%{version}-root-%(id -u -n)
 
 %description
-pylibmc is a quick and small Python client for memcached written in C.
+pylibmc is a Python client for memcached written in C.
 
 %description -l pl.UTF-8
-pylibmc jest szybkim i małym klientem Pythona dla biblioteki
-memcached napisanym w C.
+pylibmc jest małym klientem Pythona dla biblioteki memcached,
+napisanym w C.
+
+%package apidocs
+Summary:	API documentation for Python pylibmc module
+Summary(pl.UTF-8):	Dokumentacja API modułu Pythona pylibmc
+Group:		Documentation
+BuildArch:	noarch
+
+%description apidocs
+API documentation for Python pylibmc module.
+
+%description apidocs -l pl.UTF-8
+Dokumentacja API modułu Pythona pylibmc.
 
 %prep
 %setup -q -n %{module}-%{version}
@@ -33,12 +53,22 @@ memcached napisanym w C.
 %py_build \
 	--with-zlib
 
+%if %{with tests}
+PYTHONPATH=$(readlink -f build-2/lib.*) \
+%{__python} -m unittest discover -s tests
+%endif
+
+%if %{with doc}
+%{__make} -C docs \
+	PYLIBMC_DIR=$(readlink -f build-2/lib.*) \
+	SPHINXBUILD=sphinx-build-2
+%endif
+
 %install
 rm -rf $RPM_BUILD_ROOT
+
 %py_install
 
-%py_ocomp $RPM_BUILD_ROOT%{py_sitedir}
-%py_comp $RPM_BUILD_ROOT%{py_sitedir}
 %py_postclean
 
 %clean
@@ -46,10 +76,14 @@ rm -rf $RPM_BUILD_ROOT
 
 %files
 %defattr(644,root,root,755)
-%doc PKG-INFO README*
+%doc LICENSE README.rst
+%{py_sitedir}/_pylibmc.so
 %dir %{py_sitedir}/pylibmc
 %{py_sitedir}/pylibmc/*.py[co]
-%attr(755,root,root) %{py_sitedir}/*.so
-%if "%{py_ver}" > "2.4"
-%{py_sitedir}/*.egg-info
+%{py_sitedir}/pylibmc-%{version}-py*.egg-info
+
+%if %{with doc}
+%files apidocs
+%defattr(644,root,root,755)
+%doc docs/_build/html/{_images,_static,*.html,*.js}
 %endif
